@@ -457,6 +457,9 @@
   function renderMathText(el, text) {
     if (!el) return Promise.resolve(false);
     const src = String(text == null ? '' : text);
+    // Perf: most cards have no formula at all. Skip regex + DOM teardown/rebuild
+    // entirely when there is no '$', which is the common case in the card list.
+    if (src.indexOf('$') < 0) return Promise.resolve(false);
     const parts = [];
     const re = /\$\$([\s\S]+?)\$\$|\$([^$\n]+)\$/g;
     let last = 0, m;

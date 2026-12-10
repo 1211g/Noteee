@@ -536,6 +536,14 @@ body.theme-amber-light .glass::after, body.theme-ocean-light .glass::after{ back
    parent view transition, so this transform never re-blurs per frame. */
 @keyframes cardIn{ from{ opacity: 0; transform: translate3d(0, 10px, 0); } to{ opacity: 1; transform: translate3d(0, 0, 0); } }
 @media (prefers-reduced-motion: reduce){ .qcard{ animation: none; } }
+/* Perf: while the list is actively scrolling, drop the per-card backdrop blur.
+   Keeping blur on every repeated card forces a full backdrop re-composite every
+   frame; a solid-ish background is visually near-identical over the ambient
+   blobs but scrolls at 60fps. Restored ~140ms after scrolling stops. */
+.card-list.scrolling .qcard{
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: var(--sheet-solid);
+}
 .qcard::before{
   content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
   background: linear-gradient(135deg, rgba(255, 255, 255, .09), transparent 42%);
@@ -554,34 +562,38 @@ body.theme-amber-light .qcard::before, body.theme-ocean-light .qcard::before{ ba
 }
 .qcard-thumb.text{
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
-  padding: 9px 8px; font-size: 9.5px; line-height: 1.45;
+  padding: 9px 8px; font-size: 11px; line-height: 1.45;
   color: var(--text-2); text-align: left;
   overflow: hidden; word-break: break-word;
 }
 .qcard-main{ flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* P0: the stem is the visual subject — larger, heavier, primary color. */
 .qcard-title{
-  font-size: 14px; font-weight: 640; line-height: 1.5; margin: 1px 0 6px;
+  font-size: 15px; font-weight: 680; line-height: 1.48; margin: 1px 0 7px;
+  color: var(--text);
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
   word-break: break-word;
 }
 .qcard-kp{ display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 1px 0 5px; }
-.qcard-kp .icon{ width: 12px; height: 12px; color: var(--accent); flex: none; opacity: .85; }
+.qcard-kp .icon{ width: 12px; height: 12px; color: var(--accent); flex: none; opacity: .8; }
+/* P0: knowledge-point pills de-emphasized — soft tint instead of loud gradient. */
 .kp-pill{
-  font-size: 11.5px; font-weight: 660; letter-spacing: .2px; line-height: 1.3;
-  padding: 2px 9px; border-radius: 999px; color: #fff;
-  background: linear-gradient(135deg, rgba(141,125,255,.92), rgba(90,169,255,.82));
-  border: 1px solid rgba(255,255,255,.18);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.28);
+  font-size: 12px; font-weight: 620; letter-spacing: .2px; line-height: 1.3;
+  padding: 2px 9px; border-radius: 999px; color: var(--accent);
+  background: rgba(141,125,255,.12); border: 1px solid rgba(141,125,255,.26);
   max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.kp-pill.muted{ color: var(--text-3); background: var(--glass-2); border-color: var(--stroke); box-shadow: none; }
+.kp-pill.muted{ color: var(--text-3); background: var(--glass-2); border-color: var(--stroke); }
 .qcard-badges{ display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 7px; }
+/* P0: 11px min for legibility; semantic colors per badge category. */
 .mini-badge{
-  font-size: 10.5px; font-weight: 650; padding: 3px 8px; border-radius: 7px;
+  font-size: 11px; font-weight: 620; padding: 3px 8px; border-radius: 7px;
   background: var(--glass-2); border: 1px solid var(--stroke); color: var(--text-2);
   max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mini-badge.subject{ color: #fff; background: linear-gradient(135deg, rgba(141,125,255,.85), rgba(90,169,255,.8)); border-color: transparent; }
+.mini-badge.qtype{ color: var(--accent-2); background: rgba(90,169,255,.13); border-color: rgba(90,169,255,.3); }
+.mini-badge.cause{ color: #ffcf70; background: rgba(255,207,112,.13); border-color: rgba(255,207,112,.28); }
 .mini-badge.master{ background: rgba(79, 223, 166, .16); border-color: rgba(79,223,166,.3); color: var(--good); }
 .mini-badge.fuzzy{ background: rgba(255, 207, 112, .16); border-color: rgba(255,207,112,.3); color: var(--warn); }
 .mini-badge.unmastered{ background: rgba(255, 138, 166, .14); border-color: rgba(255,138,166,.28); color: var(--bad); }
@@ -590,7 +602,7 @@ body.theme-amber-light .qcard::before, body.theme-ocean-light .qcard::before{ ba
 .stars{ display: inline-flex; gap: 1.5px; }
 .stars .icon{ width: 12px; height: 12px; stroke-width: 1.6; color: var(--text-3); }
 .stars .icon.on{ color: var(--warn); fill: var(--warn); }
-.qcard-date{ font-size: 10.5px; color: var(--text-3); margin-left: auto; white-space: nowrap; }
+.qcard-date{ font-size: 11.5px; color: var(--text-3); margin-left: auto; white-space: nowrap; }
 .qcard-actions{ display: flex; gap: 5px; margin-left: 4px; }
 .mini-act{
   width: 26px; height: 26px; display: grid; place-items: center; border-radius: 9px;
@@ -715,6 +727,22 @@ body.theme-amber-light .overlay-mask, body.theme-ocean-light .overlay-mask{ back
   border-top: 1px solid var(--stroke);
   background: linear-gradient(to top, var(--sheet-solid), transparent);
 }
+/* P1: detail footer — mastery as an explicit 3-way segmented state control. */
+.detail-foot{ align-items: center; }
+.mastery-seg{
+  display: flex; gap: 3px; padding: 3px; flex: none;
+  border-radius: 13px; background: var(--field); border: 1px solid var(--stroke);
+}
+.mastery-seg .seg-btn{
+  height: 38px; padding: 0 11px; border-radius: 10px;
+  font-size: 12.5px; font-weight: 620; color: var(--text-3); white-space: nowrap;
+  transition: all .2s var(--ease);
+}
+.mastery-seg .seg-btn.on{ color: #fff; background: var(--track); box-shadow: 0 3px 12px rgba(0,0,0,.22); }
+.mastery-seg .seg-btn.on.unmastered{ background: rgba(255,138,166,.85); }
+.mastery-seg .seg-btn.on.fuzzy{ background: rgba(224,164,40,.9); }
+.mastery-seg .seg-btn.on.mastered{ background: rgba(45,190,132,.9); }
+@media (max-width: 380px){ .mastery-seg .seg-btn{ padding: 0 7px; font-size: 11.5px; } }
 
 /* ---------------- BUTTONS ---------------- */
 .btn{
@@ -1238,6 +1266,44 @@ textarea.mono{ font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation 
 .trash-sheet .grow-title{ font-size:13.5px; }
 .trash-sheet .grow-sub{ font-size:11px; margin-top:2px; }
 .trash-sheet .mini-act{ width:34px; height:34px; }
+
+/* ============================================================
+   P2 — FOCUS READING MODE & LARGE TEXT
+   ============================================================ */
+/* Focus mode: kill the ambient light blobs and all backdrop blur for a flat,
+   low-distraction surface that is comfortable over long study sessions. */
+body.focus-mode .ambient{ display: none !important; }
+body.focus-mode .qcard,
+body.focus-mode .card-list.scrolling .qcard,
+body.focus-mode .panel,
+body.focus-mode .chip,
+body.focus-mode .glass,
+body.focus-mode .topbar,
+body.focus-mode .searchbar,
+body.focus-mode .sheet-full,
+body.focus-mode .sheet-card,
+body.focus-mode .glist,
+body.focus-mode .stat-card,
+body.focus-mode .chart-card,
+body.focus-mode .tabbar-glass{
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: var(--sheet-solid) !important;
+}
+body.focus-mode .qcard{ box-shadow: 0 1px 0 var(--stroke) !important; }
+body.focus-mode .sheet-full{ background: var(--sheet-solid) !important; }
+body.focus-mode .overlay-mask{ -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* Large text: bump body copy, card stems and panel text for readability. */
+body.large-text .qcard-title{ font-size: 17px; }
+body.large-text .panel-text{ font-size: 16px; }
+body.large-text .mini-badge,
+body.large-text .kp-pill,
+body.large-text .qcard-date{ font-size: 12.5px; }
+body.large-text .grow-title,
+body.large-text .opt-item .t{ font-size: 15px; }
+body.large-text .grow-sub,
+body.large-text .opt-item .d{ font-size: 12px; }
+body.large-text .empty p{ font-size: 14px; }
 
 /* stat enhancement cards (P4) */
 .heat-grid{ display:grid; gap:5px; }

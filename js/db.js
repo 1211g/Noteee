@@ -16,6 +16,8 @@
     tags: ['月考', '期中', '压轴题', '高频错题'],
     theme: 'dark',
     hideMastered: false,
+    focusMode: false,
+    largeText: false,
     autoDeleteZip: false,
     backupDir: 'Download/Noteee备份',
     // Per-subject field visibility: { subjectName: ['stem'|'correct'|'cause', ...] }

@@ -167,10 +167,18 @@
     ocean:       { label: '深海蓝', light: false, meta: '#06131d' },
     'ocean-light':{label: '浅海蓝', light: true,  meta: '#e6f4fa' }
   };
+  // P2: apply display preferences (focus mode / large text) as body classes.
+  // Kept separate from theme so toggling one does not clobber the others.
+  function applyDisplayPrefs() {
+    const cfg = state.config || {};
+    document.body.classList.toggle('focus-mode', !!cfg.focusMode);
+    document.body.classList.toggle('large-text', !!cfg.largeText);
+  }
   function applyTheme(t) {
     if (!THEMES[t]) t = 'dark';
     const def = THEMES[t];
     document.body.className = 'theme-' + t;
+    applyDisplayPrefs();
     const meta = $('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', def.meta);
     const btn = $('#btnTheme');
@@ -596,17 +604,22 @@
     const kpHTML = kp.length
       ? kp.map(t => '<span class="kp-pill">' + esc(t) + '</span>').join('')
       : '<span class="kp-pill muted">' + esc(q.subject || '未分类') + '</span>';
+    // Semantic badge colors + a text glyph on mastery so state is not encoded
+    // by color alone (color-vision friendly). See P0 "label semantics".
+    const mGlyph = q.mastery === 'mastered' ? '✓' : q.mastery === 'fuzzy' ? '≈' : '○';
     const badges =
       '<span class="mini-badge subject">' + esc(q.subject || '未分类') + '</span>' +
-      (q.qtype ? '<span class="mini-badge">' + esc(q.qtype) + '</span>' : '') +
-      (q.cause ? '<span class="mini-badge">' + esc(q.cause) + '</span>' : '') +
-      '<span class="mini-badge ' + m.cls + '">' + m.label + '</span>';
+      (q.qtype ? '<span class="mini-badge qtype">' + esc(q.qtype) + '</span>' : '') +
+      (q.cause ? '<span class="mini-badge cause">' + esc(q.cause) + '</span>' : '') +
+      '<span class="mini-badge ' + m.cls + '">' + mGlyph + ' ' + m.label + '</span>';
 
     return '<article class="qcard ' + (q.mastery === 'mastered' ? 'is-mastered' : '') + '" style="animation-delay:' + Math.min(i * 35, 350) + 'ms" data-act="card" data-id="' + q.id + '">' +
       thumbHTML +
       '<div class="qcard-main">' +
       '<div class="qcard-kp">' + icon('tag') + kpHTML + '</div>' +
-      '<div class="qcard-title" data-math-text="' + esc(title) + '">' + esc(title) + '</div>' +
+      // Perf: no data-math-text on list titles — KaTeX runs only in the detail
+      // view, never per-card on every list rebuild. Raw $…$ stays readable.
+      '<div class="qcard-title">' + esc(title) + '</div>' +
       '<div class="qcard-badges">' + badges + '</div>' +
       '<div class="qcard-foot">' +
       '<span class="qcard-date">' + relDate(q.createdAt) + '</span>' +
@@ -662,7 +675,8 @@
       return;
     }
     $('#listBody').innerHTML = list.map(cardHTML).join('');
-    renderDetailMath($('#listBody'));
+    // Perf: list cards intentionally skip KaTeX (pure text titles). Formulas
+    // are rendered in the detail sheet only, so no post-render pass here.
   }
 
   function openFilterSheet() {
@@ -940,33 +954,53 @@
       ((q.tags || []).length ? '<div class="tag-cloud mt14">' + q.tags.map(t => '<span class="chip"># ' + esc(t) + '</span>').join('') + '</div>' : ''));
     if (notes) html += panel('备考备注 · ' + q.notes.length, 'note', notes);
 
+    // P1: mastery is a 3-way state control (not mixed into action buttons);
+    // edit is the single primary action; cover/note/delete move into "more".
+    const seg = [
+      { k: 'unmastered', t: '未掌握', g: '○' },
+      { k: 'fuzzy', t: '模糊', g: '≈' },
+      { k: 'mastered', t: '已掌握', g: '✓' }
+    ].map(s => '<button class="seg-btn ' + (q.mastery === s.k ? 'on' : '') + ' ' + s.k + '" data-m="' + s.k + '">' + s.g + ' ' + s.t + '</button>').join('');
+
     const ov = overlay(
       '<div class="sheet-full">' +
       '<div class="sheet-head"><button class="icon-btn" id="dtBack">' + icon('chev-left') + '</button>' +
       '<div style="flex:1;min-width:0"><h2 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(q.subject || '错题') + ' · 详情</h2>' +
       '<div class="sub">' + fmtDate(q.createdAt) + ' 录入</div></div>' +
-      '<button class="icon-btn" id="dtEdit">' + icon('edit') + '</button></div>' +
+      '<button class="icon-btn" id="dtMore" title="更多">' + icon('more') + '</button></div>' +
       '<div class="sheet-body">' + html + '<div class="scroll-pad" style="height:20px"></div></div>' +
-      '<div class="sheet-foot" style="flex-wrap:wrap">' +
-      '<button class="btn btn-ghost btn-sm" id="dtMastery">' + icon('check-circle') + m.label + '</button>' +
-      '<button class="btn btn-ghost btn-sm" id="dtCover">' + icon('image') + '封面</button>' +
-      '<button class="btn btn-ghost btn-sm" id="dtNote">' + icon('note') + '备注</button>' +
-      '<button class="btn btn-ghost btn-sm" id="dtDel" style="color:var(--bad)">' + icon('trash') + '</button>' +
+      '<div class="sheet-foot detail-foot">' +
+      '<div class="mastery-seg" id="dtMasterySeg">' + seg + '</div>' +
       '<button class="btn btn-primary btn-sm" id="dtEdit2" style="flex:1">' + icon('edit') + ' 编辑</button>' +
       '</div></div>', 'bottom', true);
 
     renderDetailMath(ov);
     $('#dtBack', ov).onclick = () => { state.detailId = null; closeOverlay(ov); };
-    $('#dtEdit', ov).onclick = $('#dtEdit2', ov).onclick = () => { closeOverlay(ov); openEditor(q); };
-    $('#dtMastery', ov).onclick = async () => {
-      const next = q.mastery === 'unmastered' ? 'fuzzy' : q.mastery === 'fuzzy' ? 'mastered' : 'unmastered';
+    $('#dtEdit2', ov).onclick = () => { closeOverlay(ov); openEditor(q); };
+    // Mastery segmented control: tap a segment to set that state directly.
+    $$('#dtMasterySeg .seg-btn', ov).forEach(b => b.onclick = async () => {
+      const next = b.dataset.m;
+      if (next === q.mastery) return;
       q.mastery = next; q.updatedAt = Date.now();
       await DB.putQuestion(q); closeOverlay(ov); openDetail(id); renderHome();
       toast('已标记为「' + MASTERY[next].label + '」');
+    });
+    $('#dtMore', ov).onclick = async () => {
+      const c = await optionDialog({
+        title: '更多操作', cancelText: '取消',
+        options: [
+          { icon: 'image', title: '设置封面', value: 'cover' },
+          { icon: 'note', title: '备考备注', value: 'note' },
+          { icon: 'trash', title: '删除这道错题', desc: '可在回收站恢复，保留 7 天', value: 'del', danger: true }
+        ]
+      });
+      if (c === 'cover') openCoverPicker(id);
+      else if (c === 'note') openNoteDialog(id);
+      else if (c === 'del') {
+        const ok = await confirmDialog({ title: '删除这道错题？', desc: '删除后进入回收站，7 天内可在设置中恢复。', confirmText: '删除', danger: true });
+        if (ok) { state.detailId = null; await deleteQuestion(id); closeOverlay(ov); }
+      }
     };
-    $('#dtNote', ov).onclick = () => openNoteDialog(id);
-    $('#dtCover', ov).onclick = () => openCoverPicker(id);
-    $('#dtDel', ov).onclick = async () => { state.detailId = null; await deleteQuestion(id); closeOverlay(ov); };
     $$('.detail-imgs img', ov).forEach(im => im.onclick = () => openViewer(imgs, +im.dataset.img));
     $('.overlay-mask', ov).onclick = () => { state.detailId = null; closeOverlay(ov); };
   }
@@ -2278,14 +2312,19 @@
     const bridge = '<script>(function(){' +
       'var H=window.parent;' +
       'function maxS(sc){return sc===window?Math.max(0,Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0)-window.innerHeight):Math.max(0,sc.scrollHeight-sc.clientHeight)}' +
-      'function find(){var best=null,bamt=24,all=document.querySelectorAll("*");for(var i=0;i<all.length;i++){var el=all[i],oy="";try{oy=(getComputedStyle(el).overflowY)||""}catch(e){continue}if(oy!=="auto"&&oy!=="scroll"&&oy!=="overlay")continue;var a=el.scrollHeight-el.clientHeight;if(a>bamt&&el.clientHeight>80){best=el;bamt=a}}if(best)return best;if(maxS(window)>24)return window;return null}' +
+      'var _sc=null;function find(){' + // cache scroller: avoid re-walking the whole DOM per scroll/report
+        'if(_sc&&_sc.isConnected)return _sc;' +
+        'var best=null,bamt=24,all=document.querySelectorAll("*");for(var i=0;i<all.length;i++){var el=all[i],oy="";try{oy=(getComputedStyle(el).overflowY)||""}catch(e){continue}if(oy!=="auto"&&oy!=="scroll"&&oy!=="overlay")continue;var a=el.scrollHeight-el.clientHeight;if(a>bamt&&el.clientHeight>80){best=el;bamt=a}}' +
+        '_sc=best||(maxS(window)>24?window:null);return _sc}' +
       'function pos(sc){return sc===window?(window.pageYOffset||document.documentElement.scrollTop||0):(sc.scrollTop||0)}' +
       'function setP(sc,p){try{if(sc===window)window.scrollTo(0,p);else sc.scrollTop=p}catch(e){}}' +
       'function report(){var sc=find(),m=sc?maxS(sc):0,pct=m>0?Math.min(1,Math.max(0,pos(sc)/m)):0;try{H.postMessage({__ctbHtmlScroll:1,pct:pct,hash:location.hash||""},"*")}catch(e){}}' +
       'function restore(hash,pct){var tries=0;function go(){if(hash&&location.hash!==hash){try{location.hash=hash}catch(e){}setTimeout(go,140);return}var sc=find();if(sc&&maxS(sc)>24){setP(sc,pct*maxS(sc));report()}else if(tries++<80)setTimeout(go,120)}go()}' +
       'window.addEventListener("message",function(e){var d=e.data;if(d&&d.__ctbRestore===1)restore(d.hash||"",typeof d.pct==="number"?d.pct:0)},false);' +
-      'window.addEventListener("scroll",report,true);' +
-      'setInterval(report,600);' +
+      // rAF-coalesced scroll reporting: at most one postMessage per frame, no full DOM walk.
+      'var _pending=false;window.addEventListener("scroll",function(){if(_pending)return;_pending=true;requestAnimationFrame(function(){_pending=false;report()})},true);' +
+      // No unconditional 600ms polling: report once after layout settles, then only on scroll.
+      'setTimeout(report,500);' +
       '})();<\/script>';
 
     let html = String(rec.data || '');
@@ -2684,6 +2723,8 @@
       '<div class="grow" style="flex-direction:column;align-items:stretch"><div class="grow-main"><div class="grow-title">主题配色</div>' +
       '<div class="grow-sub">10 套液态玻璃配色，点选即时切换（含淡绿）</div></div>' + themeGrid + '</div>' +
       row('eye', '默认隐藏已掌握', '让已掌握的题目不再出现在列表', '<div class="switch ' + (cfg.hideMastered ? 'on' : '') + '" data-act="toggle-hide"><i></i></div>') +
+      row('brightness', '专注阅读模式', '关闭环境光斑与毛玻璃，纯色底长时间刷题更护眼', '<div class="switch ' + (cfg.focusMode ? 'on' : '') + '" data-act="toggle-focus"><i></i></div>') +
+      row('type', '大字体', '放大卡片与正文文字，跟随阅读习惯', '<div class="switch ' + (cfg.largeText ? 'on' : '') + '" data-act="toggle-large"><i></i></div>') +
       '</div></div>' +
 
       '<div class="group"><div class="group-head">' + icon('db') + '<h3>数据备份</h3></div>' +
@@ -3397,6 +3438,19 @@
       });
     }
 
+    // Perf: suppress per-card backdrop blur while the home list is scrolling.
+    // See .card-list.scrolling .qcard in glass.css. passive:true keeps touch scroll smooth.
+    (function () {
+      const sc = $('#homeScroll'), body = $('#listBody');
+      if (!sc || !body) return;
+      let t = 0;
+      sc.addEventListener('scroll', () => {
+        body.classList.add('scrolling');
+        clearTimeout(t);
+        t = setTimeout(() => body.classList.remove('scrolling'), 140);
+      }, { passive: true });
+    })();
+
     $('#searchInput').addEventListener('input', debounce(e => {
       state.search = e.target.value;
       renderHome();
@@ -3434,6 +3488,14 @@
         case 'toggle-hide':
           state.config.hideMastered = !state.config.hideMastered;
           await DB.putConfig(state.config); renderSettings(); renderHome(); break;
+        case 'toggle-focus':
+          state.config.focusMode = !state.config.focusMode;
+          await DB.putConfig(state.config); applyDisplayPrefs(); renderSettings();
+          toast('专注阅读模式已' + (state.config.focusMode ? '开启' : '关闭'), 'info'); break;
+        case 'toggle-large':
+          state.config.largeText = !state.config.largeText;
+          await DB.putConfig(state.config); applyDisplayPrefs(); renderSettings();
+          toast('大字体已' + (state.config.largeText ? '开启' : '关闭'), 'info'); break;
         case 'toggle-autodel':
           state.config.autoDeleteZip = !state.config.autoDeleteZip;
           await DB.putConfig(state.config); renderSettings();
