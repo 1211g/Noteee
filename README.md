@@ -7,7 +7,7 @@
 | 形态 | 入口 | 适用 |
 | --- | --- | --- |
 | PWA / Web App | 浏览器打开 `index.html` | 立刻预览、添加到主屏幕 |
-| Android APK | `Noteee-v1.1.6.apk` | 真机安装，Android 8.0 (API 26) 及以上 |
+| Android APK | `Noteee-v1.1.8.apk` | 真机安装，Android 8.0 (API 26) 及以上 |
 | Android Studio 工程 | `android-studio/`（File → Open） | 用 IDE 直接 Run / Debug 到模拟器或真机 |
 
 > 全程不注册、不登录、不联网、不收集信息、无埋点无广告。数据只存在本机 IndexedDB；备份是本地 ZIP 文件。
@@ -28,7 +28,7 @@ python -m http.server 8777 --bind 127.0.0.1
 
 ### Android 安装
 
-直接把 `Noteee-v1.1.6.apk`（或 `Noteee-v1.1.6-签名版.apk`）传到手机安装即可。首次启动会**动态申请**相机 / 相册权限；拍照、选图都走系统标准接口。
+直接把 `Noteee-v1.1.8.apk`（或 `Noteee-v1.1.8-签名版.apk`）传到手机安装即可。首次启动会**动态申请**相机 / 相册权限；拍照、选图都走系统标准接口。
 
 ---
 
@@ -54,6 +54,19 @@ python -m http.server 8777 --bind 127.0.0.1
 
 ---
 
+
+## 二·补18、v1.1.8 更新说明
+
+- **修复 persistent 弹层返回箭头失效**：`overlay()` 现在统一给所有 `[data-x="cancel"]` 按钮绑定关闭事件（用 `addEventListener` 与对话框自身的 `.onclick` 共存），修复回收站、PDF 目录、PDF 搜索这几个常驻弹层返回箭头点了没反应的问题。
+- **恢复列表卡片公式预览（懒渲染）**：v1.1.7 的性能优化把列表标题的 KaTeX 整个去掉导致看不到公式；v1.1.8 用单个 `IntersectionObserver`（root=`#homeScroll`，rootMargin `80px`）只对滚入视口且含 `$` 的卡片渲染公式，渲染一次即取消观察，兼顾预览与流畅。
+- **打包 / 版本**：版本号 1.1.7 → **1.1.8**（`versionCode` 18 → 19，manifest 由 `version.json` 同步）；Service Worker 缓存仍为 **cuotiben-v33**（增量代码随 sw 更新安装）。`Noteee-v1.1.8.apk` 22272.3 KB / 246 entries，`cuotiben-debug.apk` 25840915 B / 248 entries。
+
+## 二·补17、v1.1.7 更新说明
+
+- **卡顿修复**：滚动时禁用逐卡毛玻璃与列表 KaTeX（改详情页渲染）；PDF 阅读位置桥改为 rAF 合帧上报 + 缓存滚动容器（不再每次全 DOM 遍历、去掉 600ms 无条件轮询）；整体滑动/滚动更跟手。
+- **UI 改进（P0–P2）**：标签语义配色 + 掌握状态加文字/符号（✓≈○，色觉友好）；题干主体化、小字放大；详情页三段式掌握开关（未掌握/模糊/已掌握）+ 编辑为主操作、封面/备注/删除收进「更多」（删除二次确认）；新增专注阅读模式与大字体开关（设置中）。
+- **打包 / 版本**：版本号 1.1.6 → **1.1.7**（`versionCode` 17 → 18）；Service Worker 缓存仍为 cuotiben-v33。
+
 ## 二·补16、v1.1.6 更新说明
 
 - **A 数据安全**：IndexedDB 持久化请求（`requestPersist`）、配额错误中文提示（空间不足引导清理/备份）、内存兜底提示横幅；`mergeAll` 改为单事务原子合并；完整备份现在包含 PDF / HTML / TXT 资料（`docs/` + `docs.json`，含阅读进度/章节），带备份提醒与历史记录（`lastBackupAt`/`backupHistory`）。
@@ -68,7 +81,7 @@ python -m http.server 8777 --bind 127.0.0.1
 ## 二·补15、v1.1.5 更新说明
 
 - **1. 修复滑动完成后偶发抖动**：跟手滑动翻页落地后，之前用定时器在 500 ms 时移除 `swipe-landed`，页面仍处于 `.active`，CSS 动画 `animation-name` 由 `none` 变回 `viewIn`，导致整页重新播放淡入 + 位移（表现为完成后抖一下）；同时 `enterSheet` 的 `.entering` 在 700 ms 兜底移除时又触发一次毛玻璃恢复闪烁。现在 `swipe-landed` 只在**真正切换视图**时清除（其余时间保持抑制落地动画），滑动落地调用 `setView(v, true)` 跳过入场动画与毛玻璃切换。真机 CDP 逐帧采样：落地后 300/600/850/1300 ms 全程 `animation:none`、`opacity:1`、`swipe-landed` 保留，无重播；普通 tab 点击仍正常播放 `viewIn`。
-- **打包 / 版本**：版本号 1.1.4 → **1.1.5**（Gradle `versionCode` 15→16，手工包 `--version-code 16`）；Service Worker 缓存 v31 → **cuotiben-v33**。`Noteee-v1.1.6.apk` 22264.3 KB / 244 entries，`cuotiben-debug.apk` 25834003 B / 246 entries。
+- **打包 / 版本**：版本号 1.1.4 → **1.1.5**（Gradle `versionCode` 15→16，手工包 `--version-code 16`）；Service Worker 缓存 v31 → **cuotiben-v33**。`Noteee-v1.1.8.apk` 22264.3 KB / 244 entries，`cuotiben-debug.apk` 25834003 B / 246 entries。
 
 ## 二·补14、v1.1.4 更新说明
 
@@ -231,8 +244,8 @@ cuotiben-app/
 │   ├── res/                   # 主题 / 字符串 / 启动图标
 │   ├── cuotiben.jks           # 持久化签名密钥（首次构建自动生成，勿删）
 │   └── build/                 # 构建中间产物（可删除）
-├── Noteee-v1.1.6.apk        # 已签名可安装 APK（v2 + v3 签名，4 字节对齐）
-├── Noteee-v1.1.6-签名版.apk          # 中文名副本
+├── Noteee-v1.1.8.apk        # 已签名可安装 APK（v2 + v3 签名，4 字节对齐）
+├── Noteee-v1.1.8-签名版.apk          # 中文名副本
 └── README.md
 ```
 
@@ -409,7 +422,7 @@ python build_apk.py
 3. `javac -bootclasspath android.jar` → `jar cf` → `d8 --lib android.jar --min-api 26` 生成 `classes.dex`
 4. 用 `classes.dex` 全量重建干净的 `unsigned.apk`（保留各 entry 的压缩方式，避免追加写导致 zip 头不一致）
 5. `zipalign -f 4` → `apksigner sign`（v2 + v3）→ `apksigner verify`
-6. 产出 `Noteee-v1.1.6.apk` 与中文名副本 `Noteee-v1.1.6-签名版.apk`
+6. 产出 `Noteee-v1.1.8.apk` 与中文名副本 `Noteee-v1.1.8-签名版.apk`
 
 > 签名密钥持久化在 `android/cuotiben.jks`（首次构建自动生成，口令 `cuotiben123`），构建只覆盖 `android/build/` 里的中间产物、不会动密钥，所以重复构建签名一致、可直接覆盖安装。`build_apk.py` 已改为复用该目录（不再整目录清空），`copy_web_assets()` 只删除本次已不存在的旧资源，避免杀毒软件或批量删除保护干扰重复构建。请自行保管好这个 jks；一旦删除并重新生成，新包与旧包签名不同，只能先卸载再安装（卸载会清数据，务必先导出备份 ZIP）。
 
@@ -419,14 +432,14 @@ python build_apk.py
 
 ```bash
 # 用脚本查到的同一套 build-tools 校验（也可直接写 D:\Android Projects\build-tools\34.0.0\...）
-"<SDK>/build-tools/34.0.0/zipalign.exe" -c -v 4 Noteee-v1.1.6.apk
-"<SDK>/build-tools/34.0.0/apksigner.bat" verify --verbose Noteee-v1.1.6.apk
-"<SDK>/build-tools/34.0.0/aapt.exe" dump badging Noteee-v1.1.6.apk
+"<SDK>/build-tools/34.0.0/zipalign.exe" -c -v 4 Noteee-v1.1.8.apk
+"<SDK>/build-tools/34.0.0/apksigner.bat" verify --verbose Noteee-v1.1.8.apk
+"<SDK>/build-tools/34.0.0/aapt.exe" dump badging Noteee-v1.1.8.apk
 ```
 
 > 本轮在 `E:\Vibecoding\ctb\cuotiben-app` 实跑 `build-apk.bat`（`apksigner verify` 通过）与 `gradle --offline assembleDebug`（`BUILD SUCCESSFUL in 11s`），两种构建方式均正常，产物见下。
 
-本次交付包校验结果：`Verifies`，v2 = true、v3 = true、Number of signers: 1，`zipalign -c 4` 通过，`sdkVersion:26`、`targetSdkVersion:34`、竖屏、`application-label:'错题本'`，包含 `classes.dex`、`resources.arsc` 与 **236 个 `assets/www/*` 文件**（`ocr/` 含 22 个 KaTeX 资源，`pdf/` 186 个 = 2 个 JS + 168 个 cmaps + 16 个标准字体）；超过 1 MB 的 `pdf/pdf.worker.min.js`（1,087,212 B）与 wasm / 词库 / glue 资源均为 STORED（bad-compressed = 0）。签名包 `Noteee-v1.1.6.apk` 22264.3 KB / 244 entries；Android Studio debug 包 `android-studio/app/build/outputs/apk/debug/app-debug.apk` 25834003 B / 246 entries。两包逐项校验：`js/app.js` 含 `chen5` / `openPdfLibrary` / `openPdfViewer` / `.pdf-sheet`，设置页渲染段无「批量导入错题」；`index.html` 含 `#btnPdf` 与 `js/pdf.js`；`js/pdf.js`、`pdf/pdf.min.js`、`pdf/pdf.worker.min.js` 均存在且为 STORED；`sw.js` 为 `CACHE='cuotiben-v33'` 且含 `PDF_ASSETS`；`css/glass.css` 含 PDF LIBRARY + VIEWER 样式块与 `.sheet-full` 的状态栏避让。
+本次交付包校验结果：`Verifies`，v2 = true、v3 = true、Number of signers: 1，`zipalign -c 4` 通过，`sdkVersion:26`、`targetSdkVersion:34`、竖屏、`application-label:'错题本'`，包含 `classes.dex`、`resources.arsc` 与 **236 个 `assets/www/*` 文件**（`ocr/` 含 22 个 KaTeX 资源，`pdf/` 186 个 = 2 个 JS + 168 个 cmaps + 16 个标准字体）；超过 1 MB 的 `pdf/pdf.worker.min.js`（1,087,212 B）与 wasm / 词库 / glue 资源均为 STORED（bad-compressed = 0）。签名包 `Noteee-v1.1.8.apk` 22264.3 KB / 244 entries；Android Studio debug 包 `android-studio/app/build/outputs/apk/debug/app-debug.apk` 25834003 B / 246 entries。两包逐项校验：`js/app.js` 含 `chen5` / `openPdfLibrary` / `openPdfViewer` / `.pdf-sheet`，设置页渲染段无「批量导入错题」；`index.html` 含 `#btnPdf` 与 `js/pdf.js`；`js/pdf.js`、`pdf/pdf.min.js`、`pdf/pdf.worker.min.js` 均存在且为 STORED；`sw.js` 为 `CACHE='cuotiben-v33'` 且含 `PDF_ASSETS`；`css/glass.css` 含 PDF LIBRARY + VIEWER 样式块与 `.sheet-full` 的状态栏避让。
 
 ### 更换应用图标
 

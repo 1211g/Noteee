@@ -209,6 +209,13 @@
     const sheet = $('.sheet-full', ov) || $('.sheet-card', ov);
     if (sheet && U.enterSheet) U.enterSheet(sheet);
     if (!persistent) $('.overlay-mask', ov).onclick = () => closeOverlay(ov);
+    // Universal back arrow: any overlay may put a [data-x="cancel"] button.
+    // Dialogs also bind their own .onclick (done(false)/resolve); addEventListener
+    // coexists with that and guarantees the arrow always closes its sheet —
+    // fixes the trash / PDF outline / PDF search sheets whose arrow had no
+    // handler at all (persistent sheets never close via the mask either).
+    $$('[data-x="cancel"]', ov).forEach(btn =>
+      btn.addEventListener('click', () => closeOverlay(ov)));
     return ov;
   }
   function closeOverlay(ov) {
@@ -617,9 +624,9 @@
       thumbHTML +
       '<div class="qcard-main">' +
       '<div class="qcard-kp">' + icon('tag') + kpHTML + '</div>' +
-      // Perf: no data-math-text on list titles — KaTeX runs only in the detail
-      // view, never per-card on every list rebuild. Raw $…$ stays readable.
-      '<div class="qcard-title">' + esc(title) + '</div>' +
+      // Math: mark titles carrying $…$ so the lazy observer can render KaTeX
+      // only for cards that actually scroll into view (see renderListMath).
+      '<div class="qcard-title" data-math-text="' + esc(title) + '">' + esc(title) + '</div>' +
       '<div class="qcard-badges">' + badges + '</div>' +
       '<div class="qcard-foot">' +
       '<span class="qcard-date">' + relDate(q.createdAt) + '</span>' +
@@ -675,8 +682,8 @@
       return;
     }
     $('#listBody').innerHTML = list.map(cardHTML).join('');
-    // Perf: list cards intentionally skip KaTeX (pure text titles). Formulas
-    // are rendered in the detail sheet only, so no post-render pass here.
+    // Lazy KaTeX: only visible cards render formulas, so the list stays fast.
+    renderListMath();
   }
 
   function openFilterSheet() {
@@ -863,6 +870,35 @@
   function renderDetailMath(ov) {
     if (!window.Vision || !Vision.renderMathText) return;
     $$('[data-math-text]', ov).forEach(el => Vision.renderMathText(el, el.dataset.mathText));
+  }
+
+  /* Perf: render KaTeX in the LIST lazily — only cards that actually scroll
+     into view are rendered, and only those containing '$'. This restores the
+     formula preview lost in v1.1.7's perf pass without reintroducing the
+     "render every card synchronously on each list rebuild" jank.
+     - One shared IntersectionObserver, re-observed after each renderHome (the
+       list DOM is rebuilt). root = #homeScroll so off-screen cards stay raw.
+     - Cards rendered once are unobserved (renderMathText replaces content). */
+  let listMathObserver = null;
+  function renderListMath() {
+    if (!window.Vision || !Vision.renderMathText) return;
+    const body = $('#listBody');
+    if (!body) return;
+    const els = $$('.qcard-title[data-math-text]', body)
+      .filter(el => (el.dataset.mathText || '').indexOf('$') >= 0);
+    if (!els.length) return;
+    const render = el => Vision.renderMathText(el, el.dataset.mathText);
+    if (!('IntersectionObserver' in window)) { els.forEach(render); return; }
+    if (listMathObserver) listMathObserver.disconnect();
+    const sc = $('#homeScroll');
+    listMathObserver = new IntersectionObserver((entries, obs) => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        obs.unobserve(entry.target);
+        render(entry.target);
+      });
+    }, { root: sc || null, rootMargin: '80px 0px' });
+    els.forEach(el => listMathObserver.observe(el));
   }
 
   /* 选择题目封面：默认（科目文字）/ 导入图片 / 恢复默认（用首张题目图或文字题干）。 */
