@@ -7,7 +7,7 @@
 | 形态 | 入口 | 适用 |
 | --- | --- | --- |
 | PWA / Web App | 浏览器打开 `index.html` | 立刻预览、添加到主屏幕 |
-| Android APK | `Noteee-v1.1.8.apk` | 真机安装，Android 8.0 (API 26) 及以上 |
+| Android APK | `Noteee-v1.1.9.apk` | 真机安装，Android 8.0 (API 26) 及以上 |
 | Android Studio 工程 | `android-studio/`（File → Open） | 用 IDE 直接 Run / Debug 到模拟器或真机 |
 
 > 全程不注册、不登录、不联网、不收集信息、无埋点无广告。数据只存在本机 IndexedDB；备份是本地 ZIP 文件。
@@ -28,7 +28,7 @@ python -m http.server 8777 --bind 127.0.0.1
 
 ### Android 安装
 
-直接把 `Noteee-v1.1.8.apk`（或 `Noteee-v1.1.8-签名版.apk`）传到手机安装即可。首次启动会**动态申请**相机 / 相册权限；拍照、选图都走系统标准接口。
+直接把 `Noteee-v1.1.9.apk`（或 `Noteee-v1.1.9-签名版.apk`）传到手机安装即可。首次启动会**动态申请**相机 / 相册权限；拍照、选图都走系统标准接口。
 
 ---
 
@@ -54,6 +54,11 @@ python -m http.server 8777 --bind 127.0.0.1
 
 ---
 
+
+## 二·补19、v1.1.9 更新说明
+
+- **设置页新增「导入文件说明」**：「数据备份」分组里新增一行「导入文件说明 / 导出」，点击后导出一份 `Noteee_批量导入文件说明.md`（带 UTF-8 BOM，`text/markdown`），内容涵盖三种导入格式（JSON / CSV·TXT / ZIP 图片包）、完整字段表（英文/中文别名、必填、存储位置）、mastery 取值对照、ZIP 目录结构与图片引用、重复处理策略、公式写法（KaTeX 反斜杠转义）、常见踩坑与完整 JSON 范例，共 10 节 / 11 张表。与《批量导入说明.docx》内容同步，便于拷到电脑查阅或分享。
+- **打包 / 版本**：版本号 1.1.8 → **1.1.9**（`versionCode` 19 → 20，manifest 由 `version.json` 同步）；Service Worker 缓存 **cuotiben-v33 → v34**（引导更新安装新资源）。`Noteee-v1.1.9.apk` 22280.3 KB / 246 entries，`cuotiben-debug.apk` 248 entries；186 PDF 资源、7 个大文件 (>1MB) 全 STORED。
 
 ## 二·补18、v1.1.8 更新说明
 

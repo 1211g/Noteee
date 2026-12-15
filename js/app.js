@@ -140,6 +140,166 @@
     } catch (e) { toast('导出失败：' + e.message, 'err'); }
   }
 
+  /* 批量导入文件说明（Markdown）。内容与《批量导入说明.docx》同步，
+     由设置页「导入文件说明 → 导出」保存为 .md，便于拷到电脑查阅/分享。 */
+  function importGuideMarkdown() {
+    const L = [
+      '# Noteee · 批量导入文件说明',
+      '',
+      '适用于「Noteee」App（离线错题本，原错题本）。本文档说明批量导入的三种文件格式（JSON / CSV·TXT / ZIP 图片包）、字段写法与注意事项。题干与解析里的数学公式（`$...$` / `$$...$$`）由 KaTeX 离线渲染，无需联网。',
+      '',
+      '## 一、从哪里导入',
+      '',
+      '1. 打开 App 首页，点屏幕底部中间的「＋」号。',
+      '2. 在弹出菜单里选「批量导入错题」。',
+      '3. 点「选择 .zip / .json」，选中准备好的文件（CSV / TXT 内容请粘贴到文本框）。',
+      '4. 解析后先预览（显示将新增 / 更新 / 跳过多少条），确认无误再点「导入」。导入是追加，不会删除已有错题。',
+      '',
+      '## 二、支持的三种文件格式',
+      '',
+      '| 格式 | 适用场景 | 怎么选 |',
+      '| --- | --- | --- |',
+      '| JSON | 纯文字题 / 公式题，无图片 | 最常用，字段最全、别名最全 |',
+      '| CSV / TXT | 从 Excel 整理的大批量文字题 | 表头用标准字段名；选择文件时只筛 .zip/.json，CSV/TXT 请粘贴到文本框 |',
+      '| ZIP 图片包 | 题目带图片（截图、几何图、公式图） | 推荐：data.json + images/ 一起打包，图片自动入库 |',
+      '',
+      '也可以直接把 JSON / CSV / TXT 文本粘贴进导入页文本框（支持裸数组、单条对象、JSONL 每行一个对象）。',
+      '',
+      '## 三、JSON 文件的整体结构',
+      '',
+      '顶层是一个对象 `{...}`，错题放在 `questions` 数组里。`format` 可省略，写了就必须是 `"cuotiben-batch"`；数组键名也可用「题目」/ items / list / data。',
+      '',
+      '```json',
+      '{',
+      '  "format": "cuotiben-batch",',
+      '  "version": 1,',
+      '  "questions": [',
+      '    { "stem": "已知 $f(x)=x^2-2x+3$，求最小值。",',
+      '      "subject": "数学", "correctAnswer": "B",',
+      '      "analysis": "配方得…", "mastery": "unmastered" },',
+      '    { "stem": "如图，求 $\\angle A$ 的度数。",',
+      '      "subject": "数学", "images": ["images/1.png"] }',
+      '  ]',
+      '}',
+      '```',
+      '',
+      '## 四、每道题的字段（逐字段说明）',
+      '',
+      '英文字段名与中文别名都可以使用，大小写不敏感（空格、下划线、连字符会被忽略）。「必填」列标注了哪些字段不能同时为空。',
+      '',
+      '| 字段（英文 / 中文别名） | 必填 | 写什么 | 存进 App 的哪里 |',
+      '| --- | --- | --- | --- |',
+      '| stem / 题干、题目、question、text | 与图片二选一 | 题干文字，支持 $公式$ 与 $$独立公式$$ | 题干正文（导入预览里也渲染公式） |',
+      '| images / 图片、题目图片、照片 | 与 stem 二选一 | 图片：ZIP 内相对路径 / dataURL / base64，最多 8 张 | 题目图片，自动压缩存档 |',
+      '| correctAnswer / 正确答案、答案、answer | 选填 | 正确答案文字或选项字母 | 「正确答案」面板 |',
+      '| analysis / 解析、解答、explanation | 选填 | 解析文字，支持公式 | 「解析」面板（预览即可见） |',
+      '| cause / 错因、错误原因、原因 | 选填 | 错因文字（命中内置 8 种才成为错因标签） | 命中→错因标签；否则进备注 |',
+      '| causeExtra / 错因说明、补充说明 | 选填 | 错因补充说明 | 并入错因面板 |',
+      '| notes / 备注、备考备注、note | 选填 | 任意备考备注（字符串或数组） | 「备考备注」面板，追加不覆盖 |',
+      '| subject / 科目、学科、sub | 选填 | 科目名 | 不存在自动新建；不填用第一个科目 |',
+      '| qtype / 题型、题目类型、type | 选填 | 题型名 | 不填用第一个题型 |',
+      '| mastery / 掌握状态、状态、status | 选填 | 0-3 / unmastered 等 / 未掌握等中文 | 掌握状态（默认未掌握，见第五节） |',
+      '| tags / 标签、tag | 选填 | 数组 `["a","b"]` 或逗号/顿号分隔字符串 | 标签；卡片首行显示前两个 |',
+      '| externalId / 外部id、题号、唯一编号 | 选填 | 你自己的唯一编号 | 去重与「更新」模式匹配（见第七节） |',
+      '| createdAt / 录入时间、创建时间 | 选填 | ISO 时间串 或毫秒时间戳 | 录入时间 |',
+      '| updatedAt / 修改时间、更新时间 | 选填 | 同上 | 修改时间（去重时判断新旧） |',
+      '| optionA-D / 选项A-D、a/b/c/d | 兼容 | 选项 A/B/C/D 文字 | 仅兼容旧导入，当前界面不显示 |',
+      '| myAnswer / 我的答案、错误答案 | 兼容 | 你当时选的答案 | 仅兼容旧导入，当前界面不显示 |',
+      '| difficulty / 难度、星级、stars | 兼容 | 1-5 | 仅兼容旧导入，当前界面不显示星级 |',
+      '',
+      '> 标注为「兼容」的字段仍会被解析并保留，但当前界面已不再展示，填写不影响显示效果。',
+      '',
+      '## 五、mastery 掌握状态取值对照',
+      '',
+      '数字 / 英文 / 中文三种写法等价，导入后统一为三档：',
+      '',
+      '| 数字 | 英文 | 中文写法 | 含义 |',
+      '| --- | --- | --- | --- |',
+      '| 0 | unmastered | 未掌握 / 不会 / red | 还没学会 |',
+      '| 1 | fuzzy | 模糊 / 有点生疏 / 半懂 / yellow | 半懂不懂 |',
+      '| 2 | mastered | 已掌握 / 掌握 / 会了 / green | 已经掌握 |',
+      '',
+      '## 六、带图片的 ZIP 包怎么写',
+      '',
+      '要给题目配图片，把一个 JSON 文件和所有图片一起打包成 `.zip`。目录结构：',
+      '',
+      '```',
+      '我的错题包.zip',
+      '├── data.json          ← 第三节的 JSON（questions 数组）',
+      '└── images/',
+      '    ├── 1.png          ← 第一题的图片',
+      '    ├── 2.jpg          ← 第二题的图片',
+      '    └── ...',
+      '```',
+      '',
+      '在 JSON 里用相对路径引用图片，导入时自动替换成图片数据并入库：',
+      '',
+      '```json',
+      '{ "stem": "如图求角 A。", "subject": "数学",',
+      '  "images": ["images/1.png", "images/2.jpg"] }',
+      '```',
+      '',
+      '- 图片格式：png / jpg / jpeg / webp / gif；每题最多 8 张。',
+      '- 路径匹配：按文件名宽松匹配（`images/1.png` 与 `1.png` 都能对上），找不到会在结果里提示缺失张数。',
+      '- 现成模板：导入页点「ZIP 模板」可下载现成压缩包，照着改最省事。',
+      '- 自动处理：图片入库前自动压缩并生成缩略图；详情页点击图片可双指放大。',
+      '',
+      '## 七、重复题目怎么处理',
+      '',
+      '导入时可选三种模式：',
+      '',
+      '1. **跳过重复**：遇到相同题直接跳过（默认，最安全）。',
+      '2. **更新已有**：用新数据覆盖同题，`externalId` 或「题干 + 正确答案」相同视为同一题。',
+      '3. **全部新建**：保留为两条独立错题。',
+      '',
+      '判重依据：优先比对 `externalId`；没有则用「题干 + 正确答案」生成的指纹。更新模式下以 `updatedAt` 较新的一方为准。',
+      '',
+      '## 八、数学公式怎么写',
+      '',
+      '题干、正确答案、解析、错因里都可以写公式，导入后由 KaTeX 离线渲染；「解析预览」里的题干和解析公式也会即时渲染，方便导入前核对。',
+      '',
+      '- 行内：`$f(x)=x^2-2x+3$`',
+      '- 独立：`$$\\frac{a}{b}+x^{2}$$`',
+      '- 反斜杠转义：JSON 里反斜杠要写两个，例如 `\\frac` 要写成 `"\\\\frac{a}{b}"`，否则 JSON 非法。',
+      '',
+      '## 九、三个最容易踩的坑',
+      '',
+      '1. **题干或图片至少有一个**：每题的 `stem` 与 `images` 至少有一项，否则该题被跳过并计入警告。',
+      '2. **公式反斜杠要转义**：JSON 里 `\\frac` 必须写成 `\\\\frac`，公式用 `$...$` 行内、`$$...$$` 独立。',
+      '3. **ZIP 目录层级**：必须是标准 zip，`data.json` 放在压缩包根目录（不要再套一层文件夹）。',
+      '',
+      '## 十、完整范例',
+      '',
+      '导入页的「JSON 模板」「ZIP 模板」按钮可下载可直接修改的范例文件。最小可用的 JSON 范例：',
+      '',
+      '```json',
+      '{',
+      '  "format": "cuotiben-batch",',
+      '  "questions": [',
+      '    {',
+      '      "externalId": "no-001",',
+      '      "stem": "已知 $f(x)=x^2-2x+3$，求其最小值。",',
+      '      "correctAnswer": "2",',
+      '      "analysis": "配方得 $f(x)=(x-1)^2+2$，故最小值为 2。",',
+      '      "subject": "数学", "qtype": "解答",',
+      '      "mastery": "unmastered", "tags": ["二次函数", "配方"]',
+      '    }',
+      '  ]',
+      '}',
+      '```',
+      ''
+    ];
+    return L.join('\n');
+  }
+
+  function exportImportGuide() {
+    try {
+      const blob = new Blob(['\ufeff' + importGuideMarkdown()], { type: 'text/markdown;charset=utf-8' });
+      U.downloadBlob(blob, 'Noteee_批量导入文件说明.md');
+      toast('导入说明已导出为 Markdown', 'ok');
+    } catch (e) { toast('导出失败：' + e.message, 'err'); }
+  }
+
   async function refresh() {
     // C1: list only needs thumbnails; full images are fetched on demand in
     // openDetail()/openViewer() via DB.getImage(id). This keeps startup memory
@@ -2768,6 +2928,7 @@
       row('download', '导出备份包', '错题 + 图片打包为 ZIP，可拷到电脑留存', '<button class="btn btn-ghost btn-sm" data-act="export">导出</button>') +
       row('shield', '完整备份（含资料）', cfg.fullBackup ? '备份同时打包 PDF / HTML / TXT 资料（可能较大）' : '默认只备份错题与图片，资料不进包', '<div class="switch ' + (cfg.fullBackup ? 'on' : '') + '" data-act="toggle-fullbackup"><i></i></div>') +
       row('upload', '导入恢复', '选择备份包，覆盖或合并（重复以较新修改时间为准）', '<button class="btn btn-ghost btn-sm" data-act="import">导入</button>') +
+      row('note', '导入文件说明', '查看批量导入 ZIP / JSON 的各文件格式与字段写法，导出为 Markdown', '<button class="btn btn-ghost btn-sm" data-act="export-import-guide">导出</button>') +
       row('broom', '清理残留图片', '只删除未被任何错题引用的图片', '<button class="btn btn-ghost btn-sm" data-act="cleanup">清理</button>') +
       row('db', '数据占用空间', size.questions + ' 道错题 · ' + size.images + ' 张图片' + (size.pdfs ? ' · ' + size.pdfs + ' 份资料' : ''), '<span class="grow-val">' + formatBytes(size.bytes) + '</span>') +
       row('shield', '存储保护 / 实际占用', (state.persisted ? '已持久化' : '未持久化（系统压力下可能被清除）') + ' · ' + quotaText, '<span class="grow-val">' + (state.persisted ? '● 受保护' : '○ 普通') + '</span>') +
@@ -3579,6 +3740,7 @@
         }
         case 'export': exportBackup(); break;
         case 'export-memory': exportMemoryJson(); break;
+        case 'export-import-guide': exportImportGuide(); break;
         case 'dismiss-memory': { const b = $('#memoryBanner'); if (b) b.remove(); break; }
         case 'dismiss-backup-tip': {
           const b = $('#backupTip'); if (b) b.remove();
